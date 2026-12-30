@@ -10,6 +10,11 @@ class SpacecraftConfig:
 
 
 @dataclass
+class ActuatorConfig:
+    torque_max: float
+
+
+@dataclass
 class SolverConfig:
     dt: float
     n_substeps: int
@@ -38,7 +43,8 @@ class InitialStateConfig:
 
 @dataclass
 class Config2D:
-    spacecraft: SpacecraftConfig
-    solver: SolverConfig
-    simulation: SimulationConfig
+    actuator: ActuatorConfig
     initial_state: InitialStateConfig
+    simulation: SimulationConfig
+    solver: SolverConfig
+    spacecraft: SpacecraftConfig
