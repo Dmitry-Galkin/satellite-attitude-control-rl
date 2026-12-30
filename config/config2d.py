@@ -1,5 +1,8 @@
+import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 
+import dacite
 
 from utils.angles import deg2rad
 
@@ -89,3 +92,14 @@ class Config2D:
     solver: SolverConfig
     spacecraft: SpacecraftConfig
     target_state: TargetStateConfig
+
+
+def load_config2d(path: str) -> Config2D:
+    """Чтение начальных условий."""
+
+    with Path(path).open("rb") as f:
+        data = tomllib.load(f)
+
+    return dacite.from_dict(
+        data_class=Config2D, data=data, config=dacite.Config(strict=True)
+    )

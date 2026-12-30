@@ -1,0 +1,36 @@
+[spacecraft]
+inertia = 120  # кг*м^2
+
+[initial_state]
+angle_deg = 0.0  # град
+omega_deg = -1.0  # град/с
+
+[target_state]
+angle_deg = 45.0  # град
+
+[actuator]
+torque_max = 1  # Н*м
+
+[controller]
+type = "bang-bang"  # pd, time-optimal
+
+[controller.pd]
+kp = 1
+kd = 10
+auto_pd_coeffs = true
+# Используются при автоматическом расчёте коэффициентов.
+w0 = 0.2  # собственная частота, 1/с
+zeta = 0.707  # коэффициент демпфирования, -
+
+[controller.relay]
+dead_zone_deg = 1.0  # град
+hysteresis_deg = 0.1  # град
+
+[solver]
+dt = 0.1  # c
+method = "rk4"  # euler, rk4
+n_substeps = 1  # такт управления = dt × n_substeps
+
+[simulation]
+time = 100.0  # с
+angle_normalization = true
