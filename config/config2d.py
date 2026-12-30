@@ -15,6 +15,36 @@ class ActuatorConfig:
 
 
 @dataclass
+class PDConfig:
+    kp: float
+    kd: float
+    auto_pd_coeffs: bool
+    w0: float
+    zeta: float
+
+
+@dataclass
+class RelayConfig:
+    dead_zone_deg: float
+    hysteresis_deg: float
+
+    @property
+    def dead_zone(self):
+        return deg2rad(self.dead_zone_deg)
+
+    @property
+    def hysteresis(self):
+        return deg2rad(self.hysteresis_deg)
+
+
+@dataclass
+class ControllerConfig:
+    type: str
+    pd: PDConfig
+    relay: RelayConfig
+
+
+@dataclass
 class SolverConfig:
     dt: float
     n_substeps: int
@@ -42,9 +72,20 @@ class InitialStateConfig:
 
 
 @dataclass
+class TargetStateConfig:
+    angle_deg: float
+
+    @property
+    def angle(self):
+        return deg2rad(self.angle_deg)
+
+
+@dataclass
 class Config2D:
     actuator: ActuatorConfig
+    controller: ControllerConfig
     initial_state: InitialStateConfig
     simulation: SimulationConfig
     solver: SolverConfig
     spacecraft: SpacecraftConfig
+    target_state: TargetStateConfig
