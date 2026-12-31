@@ -57,3 +57,27 @@ inertia_range = [1.0, 1000.0]  # кг*м2, при random_inertia=true
 
 [learning]
 gamma = 0.99
+
+[training]
+n_train_episodes = 1_000_000
+n_val_episodes = 1_000
+val_step = 20_000
+
+[learning.exploration]
+eps = 0.99
+eps_min = 0.01
+eps_decay = 0.95
+eps_decay_period = 1_000
+
+[learning.expert]
+mode = "random"  # off, random, warmup
+eps = 0.2
+warmup_episodes = 2_000
+
+[learning.q_learning]
+alpha = 0.1
+alpha_min = 0.01
+alpha_decay = 0.95
+alpha_decay_period = 10_000
+alpha_scheduler_mode = "power"  # constant, step, power
+discretization_type = "linear"  # linear, nonlinear

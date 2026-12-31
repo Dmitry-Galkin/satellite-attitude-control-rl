@@ -95,11 +95,6 @@ class RewardConfig:
 
 
 @dataclass
-class LearningConfig:
-    gamma: float
-
-
-@dataclass
 class EnvironmentConfig:
     max_omega_deg: float
     max_initial_omega_deg: float
@@ -131,6 +126,46 @@ class RandomizationConfig:
 
 
 @dataclass
+class TrainingConfig:
+    n_train_episodes: int
+    n_val_episodes: int
+    val_step: int
+
+
+@dataclass
+class ExplorationConfig:
+    eps: float
+    eps_min: float
+    eps_decay: float
+    eps_decay_period: int
+
+
+@dataclass
+class QLearningConfig:
+    alpha: float
+    alpha_min: float
+    alpha_decay: float
+    alpha_decay_period: int
+    alpha_scheduler_mode: str
+    discretization_type: str
+
+
+@dataclass
+class ExpertConfig:
+    mode: str
+    eps: float
+    warmup_episodes: int
+
+
+@dataclass
+class LearningConfig:
+    gamma: float
+    exploration: ExplorationConfig
+    q_learning: QLearningConfig
+    expert: ExpertConfig
+
+
+@dataclass
 class Config2D:
     actuator: ActuatorConfig
     controller: ControllerConfig
@@ -143,6 +178,7 @@ class Config2D:
     solver: SolverConfig
     spacecraft: SpacecraftConfig
     target_state: TargetStateConfig
+    training: TrainingConfig
 
 
 def load_config2d(path: str) -> Config2D:
