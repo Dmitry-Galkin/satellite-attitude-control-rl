@@ -100,11 +100,44 @@ class LearningConfig:
 
 
 @dataclass
+class EnvironmentConfig:
+    max_omega_deg: float
+    max_initial_omega_deg: float
+    angle_error_threshold_deg: float
+    omega_error_threshold_deg: float
+
+    @property
+    def max_omega(self):
+        return deg2rad(self.max_omega_deg)
+
+    @property
+    def max_initial_omega(self):
+        return deg2rad(self.max_initial_omega_deg)
+
+    @property
+    def angle_error_threshold(self):
+        return deg2rad(self.angle_error_threshold_deg)
+
+    @property
+    def omega_error_threshold(self):
+        return deg2rad(self.omega_error_threshold_deg)
+
+
+@dataclass
+class RandomizationConfig:
+    seed: int
+    random_inertia: bool
+    inertia_range: list[float]
+
+
+@dataclass
 class Config2D:
     actuator: ActuatorConfig
     controller: ControllerConfig
+    environment: EnvironmentConfig
     initial_state: InitialStateConfig
     learning: LearningConfig
+    randomization: RandomizationConfig
     reward: RewardConfig
     simulation: SimulationConfig
     solver: SolverConfig

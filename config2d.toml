@@ -44,5 +44,16 @@ goal_bonus = 100.0
 spin_penalty = 500.0
 shaped = true
 
+[environment]
+max_omega_deg = 10.0  # град/с
+max_initial_omega_deg = 1.0  # град/с
+angle_error_threshold_deg = 1.0  # град
+omega_error_threshold_deg = 0.1  # град/с
+
+[randomization]
+seed = 42
+random_inertia = false
+inertia_range = [1.0, 1000.0]  # кг*м2, при random_inertia=true
+
 [learning]
 gamma = 0.99
