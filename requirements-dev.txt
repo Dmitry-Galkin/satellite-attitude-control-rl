@@ -1,4 +1,6 @@
 -r requirements.txt
 
+jupyterlab==4.6.7
 matplotlib==3.11.2
 ruff==0.17.6
+seaborn==0.13.2
