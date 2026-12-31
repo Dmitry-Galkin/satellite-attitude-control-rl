@@ -4,8 +4,7 @@ from typing import Any
 import numpy as np
 
 from config import Config2D
-from environments import Reward2D
-from environments.reward2d import BaseReward
+from environments.reward2d import BaseReward, Reward2D
 from motion import Attitude2D
 from utils.angles import angle_error
 
