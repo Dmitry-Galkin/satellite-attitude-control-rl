@@ -34,3 +34,15 @@ n_substeps = 1  # такт управления = dt × n_substeps
 [simulation]
 time = 100.0  # с
 angle_normalization = true
+
+[reward]
+w_angle = 1.0
+w_omega = 1.0
+w_effort = 0.0
+w_time = 0.1
+goal_bonus = 100.0
+spin_penalty = 500.0
+shaped = true
+
+[learning]
+gamma = 0.99

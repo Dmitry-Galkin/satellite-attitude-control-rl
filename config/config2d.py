@@ -84,10 +84,28 @@ class TargetStateConfig:
 
 
 @dataclass
+class RewardConfig:
+    w_angle: float
+    w_omega: float
+    w_effort: float
+    w_time: float
+    goal_bonus: float
+    spin_penalty: float
+    shaped: bool
+
+
+@dataclass
+class LearningConfig:
+    gamma: float
+
+
+@dataclass
 class Config2D:
     actuator: ActuatorConfig
     controller: ControllerConfig
     initial_state: InitialStateConfig
+    learning: LearningConfig
+    reward: RewardConfig
     simulation: SimulationConfig
     solver: SolverConfig
     spacecraft: SpacecraftConfig
