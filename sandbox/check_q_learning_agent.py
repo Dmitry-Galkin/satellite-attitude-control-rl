@@ -9,7 +9,7 @@ from utils.angles import deg2rad, rad2deg
 
 plt.rcParams["axes.grid"] = True
 
-path = Path("../experiments/q_learning/simple_agent_linear_discretization")
+path = Path("../experiments/q_learning/warmup_expert_power_alpha_w_omega_0.1")
 cfg = load_config2d(str(path / "config2d.toml"))
 
 with open(path / "Q.pkl", "rb") as f:
@@ -22,8 +22,8 @@ agent.Q = Q
 
 obs, terminated, truncated, _ = agent.env.reset(
     angle=deg2rad(0),
-    omega=deg2rad(1),
-    angle_target=deg2rad(-170),
+    omega=deg2rad(0),
+    angle_target=deg2rad(45),
     inertia=cfg.spacecraft.inertia,
 )
 
@@ -41,9 +41,7 @@ it = 0
 action, control_torque = None, None
 
 while not terminated and not truncated:
-    action, _ = agent.get_action(
-        sd=agent.discr(obs), obs=obs, eps=0, episode=0, train=False
-    )
+    action = agent.get_action(obs=obs)
 
     telemetry["time"].append(agent.env.time)
     telemetry["angle_deg"].append(rad2deg(agent.env.att.angle))

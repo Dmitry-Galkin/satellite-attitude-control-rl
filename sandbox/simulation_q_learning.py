@@ -7,15 +7,6 @@ from rl.scheduler import Scheduler
 cfg = load_config2d("../config2d.toml")
 
 
-# === Планировщик исследования среды ===
-eps_scheduler = Scheduler(
-    mode="step",
-    initial=cfg.learning.exploration.eps,
-    minimum=cfg.learning.exploration.eps_min,
-    decay=cfg.learning.exploration.eps_decay,
-    period=cfg.learning.exploration.eps_decay_period,
-)
-
 # === Агент ===
 ql = QLearning.create(cfg)
 
@@ -23,9 +14,8 @@ ql.train(
     n_train_episodes=cfg.training.n_train_episodes,
     n_val_episodes=cfg.training.n_val_episodes,
     val_step=cfg.training.val_step,
-    eps_scheduler=eps_scheduler,
     save_results=True,
-    experiment_name="random_expert",
+    experiment_name="warmup_expert_power_alpha_w_omega_0.1",
 )
 
 

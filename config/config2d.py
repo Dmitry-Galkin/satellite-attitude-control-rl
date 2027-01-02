@@ -138,6 +138,7 @@ class ExplorationConfig:
     eps_min: float
     eps_decay: float
     eps_decay_period: int
+    eps_scheduler_mode: str
 
 
 @dataclass

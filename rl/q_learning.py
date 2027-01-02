@@ -1,5 +1,4 @@
 from collections import defaultdict
-from dataclasses import dataclass
 from functools import partial
 
 import numpy as np
@@ -14,12 +13,103 @@ from rl.scheduler import Scheduler
 from utils.angles import rad2deg
 
 
-@dataclass
 class Expert:
-    mode: str = "off"
-    eps: float = 0.2
-    warmup_episodes: int = 1_000
-    controller: Controller2D | None = None
+    """Эксперт."""
+
+    def __init__(
+        self,
+        controller: Controller2D,
+        action_space: tuple[int | float, ...],
+        max_omega: float,
+    ) -> None:
+        """Инициализация эксперта.
+
+        Args:
+            controller: контроллер (эксперт)
+            action_space: пространство возможных действий агента
+            max_omega: максимальная угловая скорость среды, рад/с
+        """
+        self.controller = controller
+        self.action_space = np.array(action_space)
+        self.max_omega = max_omega
+
+    def reset(self) -> None:
+        self.controller.reset()
+
+    def __call__(self, obs: np.ndarray) -> int:
+        """Действие эксперта."""
+        # Ошибки по углу и угловой скорости.
+        angle_error = np.atan2(obs[0], obs[1])
+        omega_error = obs[2] * self.max_omega
+        # Сигнал управления.
+        signal = self.controller(
+            angle=angle_error,
+            omega=omega_error,
+            angle_target=0,  # не играет роли
+            use_raw_values=True,
+        )
+        # Индекс действия.
+        action_index = int(np.argmin(np.abs(self.action_space - signal)))
+        return action_index
+
+
+class ExplorationPolicy:
+    """Исследование среды."""
+
+    def __init__(
+        self,
+        eps_scheduler: Scheduler,
+        rng: np.random.Generator,
+        expert: Expert | None = None,
+        expert_mode: str = "off",
+        expert_probability: float = 0.0,
+        expert_warmup_episodes: int = 0,
+    ) -> None:
+        """Исследование среды."""
+        self.eps_scheduler = eps_scheduler
+        self.rng = rng
+        self.expert = expert
+        self.expert_mode = expert_mode
+        self.expert_probability = expert_probability
+        self.expert_warmup_episodes = expert_warmup_episodes
+        self.eps = None
+        self._warm_up = None
+
+    def get_action(
+        self,
+        obs: np.ndarray,
+        q_values: np.ndarray,
+    ) -> int:
+        """Действие."""
+        if self._warm_up:
+            action_index = self.expert(obs=obs)
+        elif self.rng.random() >= self.eps:
+            # Использование get не создает пару key-value в defaultdict.
+            action_index = int(np.argmax(q_values))
+        else:
+            if (
+                self.expert_mode == "random"
+                and self.rng.random() <= self.expert_probability
+            ):
+                action_index = self.expert(obs=obs)
+            else:
+                action_index = self.rng.choice(q_values.size)
+        return action_index
+
+    def on_episode_start(self, episode: int) -> None:
+        """Дейстивия при старте эпизода."""
+        _episode = episode
+        if self.expert_mode == "warmup":
+            _episode = max(0, episode - self.expert_warmup_episodes)
+        # Исследование среды.
+        self.eps = self.eps_scheduler(episode=_episode)
+        # Продолжается ли 'прогрев'.
+        self._warm_up = (
+            self.expert_mode == "warmup" and episode <= self.expert_warmup_episodes
+        )
+        # Перезагрузка эксперта.
+        if self.expert is not None:
+            self.expert.reset()
 
 
 class QLearning:
@@ -29,9 +119,9 @@ class QLearning:
         self,
         env: Env2D,
         action_space: tuple[int | float, ...],
+        alpha_scheduler: Scheduler,
+        exploration_policy: ExplorationPolicy,
         gamma: float = 0.99,
-        alpha_scheduler: Scheduler = Scheduler("power", 0.1),
-        expert: Expert = Expert(),
         discretization_type: str = "linear",
         random_inertia: bool = False,
         inertia: float = 100,
@@ -48,7 +138,7 @@ class QLearning:
         # Планировщик шага обучения.
         self.alpha_scheduler = alpha_scheduler
         # Эксперт.
-        self.expert = expert
+        self.exploration_policy = exploration_policy
         # Тип дискретизации состояния.
         if discretization_type == "linear":
             self.discr = self._linear_state_discretization
@@ -69,67 +159,45 @@ class QLearning:
 
     @classmethod
     def create(cls, cfg: Config2D) -> "QLearning":
+        alpha_scheduler = Scheduler(
+            mode=cfg.learning.q_learning.alpha_scheduler_mode,
+            initial=cfg.learning.q_learning.alpha,
+            minimum=cfg.learning.q_learning.alpha_min,
+            decay=cfg.learning.q_learning.alpha_decay,
+            period=cfg.learning.q_learning.alpha_decay_period,
+        )
+        eps_scheduler = Scheduler(
+            mode=cfg.learning.exploration.eps_scheduler_mode,
+            initial=cfg.learning.exploration.eps,
+            minimum=cfg.learning.exploration.eps_min,
+            decay=cfg.learning.exploration.eps_decay,
+            period=cfg.learning.exploration.eps_decay_period,
+        )
+        env = Env2D.create(cfg)
+        action_space = (-cfg.actuator.torque_max, 0, cfg.actuator.torque_max)
+        expert = Expert(
+            controller=Controller2D.create(cfg),
+            action_space=action_space,
+            max_omega=env.max_omega,
+        )
+        exploration_policy = ExplorationPolicy(
+            eps_scheduler=eps_scheduler,
+            rng=env.rng,
+            expert=expert,
+            expert_mode=cfg.learning.expert.mode,
+            expert_probability=cfg.learning.expert.eps,
+            expert_warmup_episodes=cfg.learning.expert.warmup_episodes,
+        )
         return cls(
-            env=Env2D.create(cfg),
-            action_space=(-cfg.actuator.torque_max, 0, cfg.actuator.torque_max),
+            env=env,
+            action_space=action_space,
             gamma=cfg.learning.gamma,
-            alpha_scheduler=Scheduler(
-                mode=cfg.learning.q_learning.alpha_scheduler_mode,
-                initial=cfg.learning.q_learning.alpha,
-                minimum=cfg.learning.q_learning.alpha_min,
-                decay=cfg.learning.q_learning.alpha_decay,
-                period=cfg.learning.q_learning.alpha_decay_period,
-            ),
-            expert=Expert(
-                mode=cfg.learning.expert.mode,
-                eps=cfg.learning.expert.eps,
-                warmup_episodes=cfg.learning.expert.warmup_episodes,
-                controller=Controller2D.create(cfg),
-            ),
+            alpha_scheduler=alpha_scheduler,
+            exploration_policy=exploration_policy,
             discretization_type=cfg.learning.q_learning.discretization_type,
             random_inertia=cfg.randomization.random_inertia,
             inertia=cfg.spacecraft.inertia,
         )
-
-    def get_expert_action(self, obs: np.ndarray) -> int:
-        """Действие агента."""
-        angle_error = np.atan2(obs[0], obs[1])
-        omega_error = obs[2] * self.env.max_omega
-        signal = self.expert.controller(
-            angle=angle_error,
-            omega=omega_error,
-            angle_target=0,
-            use_raw_values=True,
-        )
-        action_index = int(np.argmin(np.abs(np.array(self.action_space) - signal)))
-        return action_index
-
-    def get_action(
-        self,
-        sd: tuple[int, int],
-        obs: np.ndarray,
-        eps: float,
-        episode: int,
-        train: bool,
-    ) -> tuple[int | float, int]:
-        """Действие."""
-        if not train:
-            action_index = int(np.argmax(self.Q.get(sd, 0)))
-        elif self.expert.mode == "warmup" and episode <= self.expert.warmup_episodes:
-            action_index = self.get_expert_action(obs=obs)
-        elif self.env.rng.random() >= eps:
-            # Использование get не создает пару key-value в defaultdict.
-            action_index = int(np.argmax(self.Q.get(sd, 0)))
-        else:
-            if (
-                self.expert.mode == "random"
-                and self.env.rng.random() <= self.expert.eps
-            ):
-                action_index = self.get_expert_action(obs=obs)
-            else:
-                action_index = self.env.rng.choice(self.action_dim)
-        action = self.action_space[action_index]
-        return action, action_index
 
     def update(
         self,
@@ -154,21 +222,29 @@ class QLearning:
         self.visits[sd][action_index] += 1
 
     def one_episode(
-        self, eps: float, episode: int = 0, train: bool = True
+        self, episode: int = 0, train: bool = True
     ) -> tuple[float, float, bool]:
         """Один эпизод."""
+
         if self.random_inertia:
             obs, terminated, truncated, info = self.env.reset()
         else:
             obs, terminated, truncated, info = self.env.reset(inertia=self.inertia)
-        if self.expert.controller is not None:
-            self.expert.controller.reset()
+
         total_reward, total_discounted_reward = 0.0, 0.0
         sd = self.discr(obs)
+
+        if train:
+            self.exploration_policy.on_episode_start(episode)
+
         while not terminated and not truncated:
-            action, action_index = self.get_action(
-                sd, obs=obs, eps=eps, episode=episode, train=train
-            )
+            if train:
+                action_index = self.exploration_policy.get_action(
+                    obs=obs, q_values=self.Q.get(sd, np.zeros(self.action_dim))
+                )
+            else:
+                action_index = int(np.argmax(self.Q.get(sd, np.zeros(self.action_dim))))
+            action = self.action_space[action_index]
             obs_next, reward, terminated, truncated, info = self.env.step(action)
             sd_next = self.discr(obs_next)
             total_reward += reward
@@ -177,8 +253,10 @@ class QLearning:
                 self.update(sd, sd_next, reward, action_index, terminated, episode)
             sd = sd_next
             obs = obs_next
+
         # Успешно ли завершился эпизод.
         success = terminated and not info["terminated_by_spin"]
+
         return total_reward, total_discounted_reward, success
 
     def train(
@@ -186,7 +264,6 @@ class QLearning:
         n_train_episodes: int = 10_000,
         n_val_episodes: int = 1_000,
         val_step: int = 2_000,
-        eps_scheduler: Scheduler = Scheduler("step", 0.99),
         *,
         save_results: bool = False,
         experiment_name: str = None,
@@ -203,19 +280,8 @@ class QLearning:
         pbar = tqdm(range(1, n_train_episodes + 1))
 
         for episode in pbar:
-            if self.expert.mode == "warmup":
-                if episode <= self.expert.warmup_episodes:
-                    _episode = 0
-                else:
-                    _episode = episode - self.expert.warmup_episodes
-            else:
-                _episode = episode
-
-            # Исследование среды.
-            eps = eps_scheduler(episode=_episode)
-
             # Моделирование одного эпизода.
-            r, discounted_r, s = self.one_episode(eps, episode)
+            r, discounted_r, s = self.one_episode(episode=episode)
             self.train_metrics.update(r, discounted_r, s, t=self.env.time)
 
             if episode % val_step == 0:
@@ -236,7 +302,7 @@ class QLearning:
         """Валидация политики."""
         m = Metrics(rolling=False)
         for i in range(n_episodes):
-            r, discounted_r, s = self.one_episode(eps=0.0, train=False)
+            r, discounted_r, s = self.one_episode(train=False)
             m.update(r, discounted_r, s, self.env.time)
         return (
             m.mean_reward,
@@ -244,6 +310,11 @@ class QLearning:
             m.mean_n_success,
             m.mean_step_time,
         )
+
+    def get_action(self, obs: np.ndarray) -> float | int:
+        sd = self.discr(obs)
+        action_index = int(np.argmax(self.Q.get(sd, np.zeros(self.action_dim))))
+        return self.action_space[action_index]
 
     def _linear_state_discretization(
         self,

@@ -10,7 +10,7 @@ class Scheduler:
     minimum: float = 0.0
     decay: float = 0.95
     period: int = 1_000
-    scale: float = 5_000
+    scale: float = 10_000
     power: float = 0.6
 
     def __call__(
